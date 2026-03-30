@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>AI Pictures</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --surface: #13131a;
+      --surface2: #1c1c27;
+      --border: #2a2a3a;
+      --accent: #7c6af7;
+      --accent2: #f7c56a;
+      --text: #e8e8f0;
+      --muted: #6b6b80;
+      --success: #5ef7a0;
+      --danger: #f75e5e;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Animated background grid */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(124,106,247,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(124,106,247,0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app { position: relative; z-index: 1; max-width: 480px; margin: 0 auto; padding: 0 0 80px; }
+
+    /* Header */
+    .header {
+      padding: 24px 20px 16px;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      background: rgba(10,10,15,0.95);
+      backdrop-filter: blur(12px);
+      z-index: 10;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .logo {
+      width: 36px;
+      height: 36px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    .header h1 {
+      font-family: 'Space Mono', monospace;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      color: var(--text);
+    }
+
+    .header p {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+
+    .search-bar {
+      display: flex;
+      align-items: center;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0 12px;
+      gap: 8px;
+    }
+
+    .search-bar input {
+      flex: 1;
+      background: none;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      padding: 10px 0;
+    }
+
+    .search-bar input::placeholder { color: var(--muted); }
+
+    .search-icon { color: var(--muted); font-size: 14px; }
+
+    /* Stats bar */
+    .stats {
+      display: flex;
+      gap: 16px;
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .stat {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .stat b { color: var(--text); font-weight: 600; }
+
+    /* Filter tabs */
+    .filter-tabs {
+      display: flex;
+      gap: 6px;
+      padding: 12px 20px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .filter-tabs::-webkit-scrollbar { display: none; }
+
+    .tab {
+      flex-shrink: 0;
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      background: none;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: 'DM Sans', sans-serif;
+    }
+
+    .tab.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: white;
+    }
+
+    /* Loading */
+    .loading {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px 20px;
+      gap: 16px;
+    }
+
+    .spinner {
+      width: 40px;
+      height: 40px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .loading p {
+      font-size: 13px;
+      color: var(--muted);
+      font-family: 'Space Mono', monospace;
+    }
+
+    /* File grid */
+    .file-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding: 12px 16px;
+    }
+
+    /* File card */
+    .file-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+      position: relative;
+    }
+
+    .file-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+      box-shadow: 0 8px 24px rgba(124,106,247,0.15);
+    }
+
+    .file-card:active { transform: translateY(0) scale(0.98); }
+
+    .file-thumb {
+      width: 100%;
+      aspect-ratio: 1;
+      background: var(--surface2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .file-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: opacity 0.3s;
+    }
+
+    .file-thumb img.loading-img { opacity: 0; }
+    .file-thumb img.loaded { opacity: 1; }
+
+    .file-type-icon {
+      font-size: 32px;
+      opacity: 0.5;
+    }
+
+    .file-badge {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      background: rgba(0,0,0,0.7);
+      backdrop-filter: blur(4px);
+      border-radius: 6px;
+      padding: 2px 6px;
+      font-size: 9px;
+      font-family: 'Space Mono', monospace;
+      color: var(--accent2);
+      text-transform: uppercase;
+    }
+
+    .file-info {
+      padding: 8px 10px 10px;
+    }
+
+    .file-name {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 4px;
+    }
+
+    .file-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .file-size {
+      font-size: 10px;
+      color: var(--muted);
+      font-family: 'Space Mono', monospace;
+    }
+
+    .dl-btn {
+      width: 22px;
+      height: 22px;
+      background: var(--accent);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      flex-shrink: 0;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .dl-btn:hover { background: #9585ff; }
+    .dl-btn.loading-btn { background: var(--surface2); animation: pulse 1s infinite; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    /* Modal overlay */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.85);
+      backdrop-filter: blur(8px);
+      z-index: 100;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .modal-overlay.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 480px;
+      background: var(--surface);
+      border-radius: 20px 20px 0 0;
+      border-top: 1px solid var(--border);
+      padding: 24px 20px 40px;
+      animation: slideUp 0.25s ease-out;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .modal-drag {
+      width: 36px;
+      height: 3px;
+      background: var(--border);
+      border-radius: 2px;
+      margin: 0 auto 20px;
+    }
+
+    .modal-preview {
+      width: 100%;
+      max-height: 260px;
+      border-radius: 12px;
+      background: var(--surface2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    .modal-preview img {
+      max-width: 100%;
+      max-height: 260px;
+      object-fit: contain;
+    }
+
+    .modal-preview .big-icon { font-size: 64px; opacity: 0.3; }
+
+    .modal-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 6px;
+      word-break: break-all;
+    }
+
+    .modal-meta {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .modal-chip {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      color: var(--muted);
+      font-family: 'Space Mono', monospace;
+    }
+
+    .btn-download {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, var(--accent), #9c8cfa);
+      border: none;
+      border-radius: 12px;
+      color: white;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+
+    .btn-download:hover { opacity: 0.9; }
+    .btn-download:active { transform: scale(0.98); }
+    .btn-download:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-cancel {
+      width: 100%;
+      padding: 12px;
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--muted);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: border-color 0.15s, color 0.15s;
+    }
+
+    .btn-cancel:hover { border-color: var(--danger); color: var(--danger); }
+
+    /* Empty / error state */
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+    }
+
+    .empty-state .icon { font-size: 48px; margin-bottom: 12px; opacity: 0.5; }
+    .empty-state h3 { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+    .empty-state p { font-size: 12px; color: var(--muted); }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 90px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 12px;
+      color: var(--text);
+      z-index: 200;
+      opacity: 0;
+      transition: opacity 0.2s, transform 0.2s;
+      white-space: nowrap;
+    }
+
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <div class="header-top">
+      <div class="logo">🎨</div>
+      <div>
+        <h1>AI Pictures</h1>
+        <p>Яндекс.Диск · Публичная папка</p>
+      </div>
+    </div>
+    <div class="search-bar">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="searchInput" placeholder="Поиск по имени файла..." />
+    </div>
+  </header>
+
+  <div class="stats" id="statsBar" style="display:none">
+    <div class="stat">📁 <span>Файлов: <b id="fileCount">0</b></span></div>
+    <div class="stat">💾 <span>Размер: <b id="totalSize">0 MB</b></span></div>
+  </div>
+
+  <div class="filter-tabs" id="filterTabs" style="display:none">
+    <button class="tab active" data-filter="all">Все</button>
+    <button class="tab" data-filter="image">🖼 Изображения</button>
+    <button class="tab" data-filter="video">🎬 Видео</button>
+    <button class="tab" data-filter="other">📄 Другое</button>
+  </div>
+
+  <div id="content">
+    <div class="loading">
+      <div class="spinner"></div>
+      <p>Загрузка файлов...</p>
+    </div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-drag"></div>
+    <div class="modal-preview" id="modalPreview"></div>
+    <div class="modal-title" id="modalTitle"></div>
+    <div class="modal-meta">
+      <div class="modal-chip" id="modalSize"></div>
+      <div class="modal-chip" id="modalType"></div>
+    </div>
+    <button class="btn-download" id="btnDownload">⬇️ Скачать файл</button>
+    <button class="btn-cancel" id="btnCancel">Отмена</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API_BASE = window.location.origin;
+const tg = window.Telegram?.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+let allFiles = [];
+let currentFilter = 'all';
+let currentFile = null;
+
+// Helpers
+function formatSize(bytes) {
+  if (!bytes) return '—';
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' KB';
+  return (bytes/(1024*1024)).toFixed(1) + ' MB';
+}
+
+function getExt(name) {
+  return name.split('.').pop()?.toLowerCase() || '';
+}
+
+function getMime(file) {
+  return (file.mime_type || '').toLowerCase();
+}
+
+function isImage(file) {
+  const m = getMime(file), e = getExt(file.name || '');
+  return m.startsWith('image/') || ['jpg','jpeg','png','gif','webp','svg','bmp','tiff'].includes(e);
+}
+
+function isVideo(file) {
+  const m = getMime(file), e = getExt(file.name || '');
+  return m.startsWith('video/') || ['mp4','avi','mov','mkv','webm'].includes(e);
+}
+
+function getFileIcon(file) {
+  if (isImage(file)) return '🖼';
+  if (isVideo(file)) return '🎬';
+  const e = getExt(file.name || '');
+  const map = { pdf:'📕', zip:'📦', rar:'📦', '7z':'📦', doc:'📝', docx:'📝', txt:'📄', mp3:'🎵', wav:'🎵' };
+  return map[e] || '📄';
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// Filter
+function filterFiles(files) {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  return files.filter(f => {
+    const name = (f.name || '').toLowerCase();
+    if (q && !name.includes(q)) return false;
+    if (currentFilter === 'image') return isImage(f);
+    if (currentFilter === 'video') return isVideo(f);
+    if (currentFilter === 'other') return !isImage(f) && !isVideo(f);
+    return true;
+  });
+}
+
+// Render
+function renderFiles() {
+  const filtered = filterFiles(allFiles);
+  const content = document.getElementById('content');
+
+  if (!filtered.length) {
+    content.innerHTML = `
+      <div class="empty-state">
+        <div class="icon">🔍</div>
+        <h3>Файлы не найдены</h3>
+        <p>Попробуйте изменить фильтр или поисковый запрос</p>
+      </div>`;
+    return;
+  }
+
+  const grid = document.createElement('div');
+  grid.className = 'file-grid';
+
+  filtered.forEach(file => {
+    const ext = getExt(file.name || '').toUpperCase() || 'FILE';
+    const card = document.createElement('div');
+    card.className = 'file-card';
+    card.innerHTML = `
+      <div class="file-thumb">
+        ${isImage(file) && file.preview
+          ? `<img src="${file.preview}" class="loading-img" loading="lazy" />`
+          : `<span class="file-type-icon">${getFileIcon(file)}</span>`}
+        <span class="file-badge">${ext}</span>
+      </div>
+      <div class="file-info">
+        <div class="file-name">${file.name || 'Неизвестно'}</div>
+        <div class="file-meta">
+          <span class="file-size">${formatSize(file.size)}</span>
+          <span class="dl-btn" id="dl-${file.path}">⬇</span>
+        </div>
+      </div>`;
+
+    // Lazy load images
+    const img = card.querySelector('img');
+    if (img) {
+      img.addEventListener('load', () => img.classList.replace('loading-img', 'loaded'));
+    }
+
+    card.addEventListener('click', () => openModal(file));
+    grid.appendChild(card);
+  });
+
+  content.innerHTML = '';
+  content.appendChild(grid);
+}
+
+// Modal
+async function openModal(file) {
+  currentFile = file;
+  const overlay = document.getElementById('modalOverlay');
+  const preview = document.getElementById('modalPreview');
+  const title = document.getElementById('modalTitle');
+  const size = document.getElementById('modalSize');
+  const type = document.getElementById('modalType');
+  const btnDl = document.getElementById('btnDownload');
+
+  title.textContent = file.name || 'Файл';
+  size.textContent = formatSize(file.size);
+  type.textContent = getExt(file.name || '').toUpperCase() || 'FILE';
+  btnDl.disabled = false;
+  btnDl.textContent = '⬇️ Скачать файл';
+
+  preview.innerHTML = isImage(file) && file.preview
+    ? `<img src="${file.preview}" style="max-width:100%;max-height:260px;object-fit:contain;border-radius:8px;">`
+    : `<span class="big-icon">${getFileIcon(file)}</span>`;
+
+  overlay.classList.add('open');
+}
+
+document.getElementById('btnCancel').addEventListener('click', () => {
+  document.getElementById('modalOverlay').classList.remove('open');
+});
+
+document.getElementById('modalOverlay').addEventListener('click', (e) => {
+  if (e.target === document.getElementById('modalOverlay'))
+    document.getElementById('modalOverlay').classList.remove('open');
+});
+
+document.getElementById('btnDownload').addEventListener('click', async () => {
+  if (!currentFile) return;
+  const btn = document.getElementById('btnDownload');
+  btn.disabled = true;
+  btn.textContent = '⏳ Получаю ссылку...';
+
+  try {
+    const res = await fetch(`${API_BASE}/api/download?path=${encodeURIComponent(currentFile.path)}`);
+    const data = await res.json();
+    if (data.ok && data.href) {
+      window.open(data.href, '_blank');
+      showToast('✅ Скачивание началось!');
+      document.getElementById('modalOverlay').classList.remove('open');
+    } else {
+      throw new Error(data.error || 'Ошибка');
+    }
+  } catch(e) {
+    showToast('❌ Ошибка: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '⬇️ Скачать файл';
+  }
+});
+
+// Filters
+document.getElementById('filterTabs').addEventListener('click', (e) => {
+  const btn = e.target.closest('.tab');
+  if (!btn) return;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  currentFilter = btn.dataset.filter;
+  renderFiles();
+});
+
+document.getElementById('searchInput').addEventListener('input', renderFiles);
+
+// Load files
+async function loadFiles() {
+  try {
+    const res = await fetch(`${API_BASE}/api/files`);
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error);
+    allFiles = data.files;
+
+    // Stats
+    const totalBytes = allFiles.reduce((s, f) => s + (f.size || 0), 0);
+    document.getElementById('fileCount').textContent = allFiles.length;
+    document.getElementById('totalSize').textContent = formatSize(totalBytes);
+    document.getElementById('statsBar').style.display = 'flex';
+    document.getElementById('filterTabs').style.display = 'flex';
+
+    renderFiles();
+  } catch(e) {
+    document.getElementById('content').innerHTML = `
+      <div class="empty-state">
+        <div class="icon">⚠️</div>
+        <h3>Не удалось загрузить файлы</h3>
+        <p>${e.message}</p>
+        <button onclick="loadFiles()" style="margin-top:16px;padding:8px 16px;background:var(--accent);border:none;border-radius:8px;color:white;cursor:pointer;font-size:13px;">Попробовать снова</button>
+      </div>`;
+  }
+}
+
+loadFiles();
+</script>
+</body>
+</html>
